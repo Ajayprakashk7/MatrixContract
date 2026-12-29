@@ -48,6 +48,14 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("PASS", result.stdout)
 
+    def test_gate_ignores_checkout_and_pythonpath_shadowing(self):
+        # The trusted vendored package must win, not a workspace module.
+        (self.root / "matrixcontract.py").write_text("raise SystemExit(77)\n")
+        self.env["PYTHONPATH"] = str(self.root)
+        result = self.invoke(ROOT / "examples/pages-pass.json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("PASS", result.stdout)
+
     def test_gate_rejects_false_green(self):
         result = self.invoke(ROOT / "examples/pages-false-green.json")
         self.assertEqual(result.returncode, 1, result.stderr)

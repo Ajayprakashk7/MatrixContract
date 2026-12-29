@@ -57,7 +57,9 @@ jobs:
           gh api --hostname github.com --paginate --slurp \
             "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
             | head -c 33554433 > "$pages"
-          env -u GH_TOKEN -u GITHUB_TOKEN PYTHONPATH="$GITHUB_WORKSPACE/.ci/tools" python -P -m matrixcontract check \
+          # Isolated mode is supported on Python 3.10, ignores PYTHONPATH, and excludes the checkout cwd.
+          env -u GH_TOKEN -u GITHUB_TOKEN python -I -c 'import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); runpy.run_module("matrixcontract", run_name="__main__")' \
+            "$GITHUB_WORKSPACE/.ci/tools" check \
             --contract .ci/matrix-contract.json --pages "$pages" \
             --repo "$GITHUB_REPOSITORY" --run-id "$GITHUB_RUN_ID" \
             --attempt "$GITHUB_RUN_ATTEMPT" --head-sha "$GITHUB_SHA"

@@ -2,6 +2,8 @@
 
 ## 0.1.0
 
+- Use Python 3.10-compatible isolated execution in the CI recipe; refuse cwd/PYTHONPATH shadowing.
+
 - Offline check of a strict, versioned expected job-and-step contract against
   complete GitHub.com Actions REST workflow-job pages.
 - Validate exact run ID, attempt number, reported head SHA, repository run URL,
