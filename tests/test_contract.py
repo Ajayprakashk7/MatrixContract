@@ -124,6 +124,20 @@ class Cases(unittest.TestCase):
         self.pages[0]["jobs"][1]["completed_at"] = TIME
         self.runcheck(code=1, finding="job-time-not-recorded")
 
+    def test_required_step_before_job_interval(self):
+        self.pages[0]["jobs"][1]["steps"][0]["started_at"] = "2025-12-31T23:59:59Z"
+        self.runcheck(code=1, finding="step-outside-job-time")
+
+    def test_required_step_after_job_interval(self):
+        self.pages[0]["jobs"][1]["steps"][0]["completed_at"] = "2026-01-01T00:01:01Z"
+        self.runcheck(code=1, finding="step-outside-job-time")
+
+    def test_invalid_cli_argument_does_not_echo_value(self):
+        p = subprocess.run([sys.executable, "-m", "matrixcontract", "check", "--run-id",
+                            "SECRET_SYNTHETIC_VALUE"], cwd=ROOT, capture_output=True, text=True, timeout=10)
+        self.assertEqual(p.returncode, 2)
+        self.assertNotIn("SECRET_SYNTHETIC_VALUE", p.stderr)
+
     def test_other_gate_in_progress_is_not_required(self):
         self.pages = [page([job(1, A), job(2, B), job(3, "CI OK", status="in_progress",
                                                      conclusion=None, steps=[])])]

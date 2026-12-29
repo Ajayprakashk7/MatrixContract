@@ -7,8 +7,11 @@
 - Validate exact run ID, attempt number, reported head SHA, repository run URL,
   pagination total and unique job IDs.
 - Fail on missing, duplicate, incomplete, skipped, failed or cancelled
-  required jobs/steps; require positive runner ID and recorded execution times.
+  required jobs/steps; require positive runner ID and recorded execution times,
+  with required steps inside their recorded job interval.
 - Dependency-free runtime and installable CLI, JSON and human output,
-  bounded inputs, synthetic fixtures, example CI integration.
+  bounded inputs and bounded CI evidence capture, synthetic checker and
+  acquisition-recipe fixtures, example CI integration. Generic malformed
+  CLI-argument diagnostics avoid echoing argument values.
 - Explicit limits around trust, partial reruns and recorded versus actual
-  execution.
+  execution, including GitHub-carried rerun records and non-atomic pagination.

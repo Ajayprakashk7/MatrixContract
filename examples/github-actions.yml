@@ -53,8 +53,10 @@ jobs:
           umask 077
           pages="$(mktemp)"
           trap 'rm -f -- "$pages"' EXIT
+          # Bound the saved evidence; a truncation/collection error fails closed.
           gh api --hostname github.com --paginate --slurp \
-            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" > "$pages"
+            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            | head -c 33554433 > "$pages"
           env -u GH_TOKEN -u GITHUB_TOKEN PYTHONPATH="$GITHUB_WORKSPACE/.ci/tools" python -P -m matrixcontract check \
             --contract .ci/matrix-contract.json --pages "$pages" \
             --repo "$GITHUB_REPOSITORY" --run-id "$GITHUB_RUN_ID" \

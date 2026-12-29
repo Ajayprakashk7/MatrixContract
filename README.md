@@ -20,7 +20,18 @@ GitHub [documents](https://docs.github.com/en/actions/how-tos/write-workflows/ch
 that skipped jobs can satisfy required checks. Additional context:
 [actions/runner #2566](https://github.com/actions/runner/issues/2566).
 
-Existing tools solve related problems: [alls-green](https://github.com/re-actors/alls-green)
+A particularly close solution is [check-needs](https://github.com/marcalexiei/github-actions/tree/main/check-needs)
+from the reporter of #211624. It reads the workflow and the Actions job records,
+checks dynamically named matrix legs against the gate's `needs`, and handles
+carried-forward rerun jobs. Its [implementation](https://github.com/marcalexiei/github-actions/blob/main/check-needs/check.jq) and
+[tests](https://github.com/marcalexiei/github-actions/blob/main/check-needs/check.test.ts) show this workflow-aware approach. MatrixContract is complementary: it uses
+an independent exact expected job list and required named step records rather
+than inferring the required set from workflow patterns, and can inspect a
+saved response offline. Use check-needs when you want a workflow-driven
+aggregator; use MatrixContract when an explicit execution-evidence contract
+is the appropriate additional control.
+
+Other related tools: [alls-green](https://github.com/re-actors/alls-green)
 checks the workflow's aggregated dependency results;
 [wait-for-status-checks](https://github.com/poseidon/wait-for-status-checks) waits
 for triggered checks (and accepts skips); [merge-gatekeeper](https://github.com/upsidr/merge-gatekeeper)
@@ -83,7 +94,8 @@ Use *actual displayed job names* (prefer explicit unique workflow job names)
 and *actual recorded step names*. Names are case-sensitive. Every job needs
 at least one critical step. Each required job and required step must appear
 exactly once, have status completed, conclusion success, and recorded start
-and end times. Each required job needs a positive runner ID. Only explicitly
+and end times. Required step times must fall within the recorded job interval.
+Each required job needs a positive runner ID. Only explicitly
 listed jobs and steps are required: a missing unlisted job or failed unlisted
 step is not itself a MatrixContract violation. This allows optional jobs, but
 list every job and critical step that matters to your release.
@@ -105,12 +117,14 @@ Example using environment variables filled from a trusted deployment or
 workflow context:
 
 ```sh
-set -eu
+# Run in Bash.
+set -euo pipefail
 umask 077
 pages="$(mktemp)"
 trap 'rm -f -- "$pages"' EXIT
 gh api --hostname github.com --paginate --slurp \
-  "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" > "$pages"
+  "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+  | head -c 33554433 > "$pages"
 matrixcontract check --contract /trusted/path/contract.json --pages "$pages" \
   --repo "$REPO" --run-id "$RUN_ID" --attempt "$ATTEMPT" --head-sha "$HEAD_SHA"
 ```
@@ -119,13 +133,18 @@ Use the documented [attempt-specific endpoint](https://docs.github.com/en/rest/a
 not a mixed-history listing or search. Every job record (even unrequired
 jobs) must carry the expected run ID, run attempt, head SHA, and canonical
 GitHub.com run URL. All pages must agree on total count, and unique job IDs
-must exactly match that total. A changing or truncated response fails closed;
-this is not an atomic or signed snapshot. Capture after the required jobs
-have finished. If necessary, collect again from scratch after they are done.
+must exactly match that total. Structural inconsistencies or truncation
+detected by these checks fail closed. REST pagination is not an atomic
+snapshot; same-count changes can evade these checks, and saved pages are
+not signed. Capture after the required jobs have finished. If necessary,
+collect again from scratch after they are done.
 
-Deliberately **do not combine attempts**. A partial rerun that does not repeat
-all required jobs fails closed; rerun all jobs to get a complete same-attempt
-record.
+Deliberately **do not manually combine attempts**. A partial rerun with
+missing required records fails. GitHub may carry earlier successful jobs
+forward into a later attempt; if the API labels those records with the
+requested attempt, MatrixContract treats them as evidence for that reported
+attempt, not proof of fresh execution. Rerun all jobs when fresh execution
+of every required job is needed.
 
 For a push workflow, bind the expected SHA to the known triggering commit
 (`GITHUB_SHA`). In a pull-request workflow the API reports the PR head SHA,
@@ -157,7 +176,8 @@ changes require review. Never use this to run untrusted code in
 ## Exit codes and reports
 
 - **0 (pass):** the listed jobs have successful recorded required steps in the
-  supplied complete pages. This is not proof of test correctness.
+  supplied structurally complete pages. This is not proof of fresh execution,
+  test correctness or an atomic snapshot.
 - **1 (fail):** required evidence is missing, ambiguous, unsuccessful,
   incomplete, or lacks recorded execution time/runner.
 - **2 (invalid):** malformed/unsupported inputs, identity mismatch, incomplete
@@ -166,7 +186,8 @@ changes require review. Never use this to run untrusted code in
 
 Use `--json` for schema version 1: verdict, expected identity (when valid),
 required/observed counts and static finding codes plus affected **expected**
-job/step names. CLI argument usage errors use stderr and exit 2. The JSON
+job/step names. CLI argument usage errors use a generic diagnostic on stderr
+and exit 2, without echoing raw argument values. The JSON
 report is deterministic for the same inputs.
 
 ## Constraints and limits
@@ -186,6 +207,11 @@ see [SECURITY.md](SECURITY.md).
 ```sh
 python -m unittest discover -s tests -v
 ```
+
+The CI recipe is tested against synthetic responses, including failed collection and
+oversize input. The checker also passed a public four-job successful TreeCustody
+run and flagged the cancelled required leg in the public false-green example.
+These checks do not certify every possible workflow or timestamp behavior.
 
 The initial code is independently reviewable and intended for narrow use.
 See [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md), and [MIT license](LICENSE).

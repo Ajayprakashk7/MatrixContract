@@ -1,14 +1,22 @@
 """MatrixContract command line interface."""
 import argparse
 import json
+import sys
 
 from . import __version__
 from .checker import (InvalidEvidence, MAX_CONTRACT_BYTES, MAX_PAGES_BYTES,
                       identity, inspect, read_json)
 
 
+class PrivateArgumentParser(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse's default message can include an untrusted argument value.
+        self.print_usage(sys.stderr)
+        self.exit(2, "MatrixContract: invalid command arguments; use --help.\n")
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="matrixcontract", description=__doc__)
+    parser = PrivateArgumentParser(prog="matrixcontract", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check", help="Compare a trusted contract with complete job pages.")

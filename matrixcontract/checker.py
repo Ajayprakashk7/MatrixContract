@@ -176,6 +176,14 @@ def has_execution_time(obj):
     return start is not None and end is not None and start <= end
 
 
+def step_within_job(step, job):
+    """A successful recorded step must fall within its recorded job interval."""
+    start, end = timestamp(step.get("started_at")), timestamp(step.get("completed_at"))
+    job_start, job_end = timestamp(job.get("started_at")), timestamp(job.get("completed_at"))
+    return (start is not None and end is not None and job_start is not None
+            and job_end is not None and job_start <= start <= end <= job_end)
+
+
 def inspect(contract_data, jobs_data, expected):
     required = contract(contract_data)
     jobs, total = collect_pages(jobs_data, expected)
@@ -222,6 +230,8 @@ def inspect(contract_data, jobs_data, expected):
                 add("step-not-successful", job_name, step_name)
             elif not has_execution_time(found[0]):
                 add("step-time-not-recorded", job_name, step_name)
+            elif not step_within_job(found[0], job):
+                add("step-outside-job-time", job_name, step_name)
     return {"schema_version": 1, "verdict": "fail" if findings else "pass",
             "identity": expected, "required_jobs": len(required), "observed_jobs": total,
             "findings": findings}

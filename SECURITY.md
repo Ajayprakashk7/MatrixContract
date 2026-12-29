@@ -21,12 +21,17 @@ failures. Explicitly protect the gate's own execution and require its unique
 check, alongside existing independent required checks; a skipped gate can
 still be treated as success by GitHub.
 
+Same-attempt records can include jobs carried forward by GitHub; they do not
+prove all jobs were newly executed. Pagination consistency checks are
+structural and do not prove an atomic fetch.
+
 API pages may contain private names, metadata and URLs. Keep pages private,
 avoid uploading as public artifacts, scrub fields before bug reports, and
 delete temporary files when finished. Reports show only the requested
 repository/run/attempt/SHA, expected job and step names, counts, and static
 failure codes, not arbitrary API fields or raw file paths. Names are escaped
-in human output; JSON is ASCII-escaped. Input file leaves must be regular,
+in human output; JSON is ASCII-escaped. CLI usage diagnostics do not echo
+invalid argument values. Input file leaves must be regular,
 not symlinks or devices. Bounded reads and JSON structures mitigate accidental
 resource exhaustion, not malicious OS-level activity or denial of service.
 
