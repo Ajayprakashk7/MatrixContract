@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "jobs": [
+    {"name": "Test ubuntu-latest", "required_steps": ["Run tests"]},
+    {"name": "Test macos-latest", "required_steps": ["Run tests"]}
+  ]
+}

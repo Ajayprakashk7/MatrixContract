@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "jobs": [
+    {
+      "name": "Test linux",
+      "required_steps": [
+        "Run tests"
+      ]
+    },
+    {
+      "name": "Test macos",
+      "required_steps": [
+        "Run tests"
+      ]
+    }
+  ]
+}

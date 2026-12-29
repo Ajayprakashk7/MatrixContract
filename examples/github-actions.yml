@@ -1,0 +1,61 @@
+# Copy to .github/workflows/ci.yml in a reviewed repository.
+# Vendor this reviewed project's matrixcontract/ package at .ci/tools/matrixcontract/.
+# Copy ci-contract.json to .ci/matrix-contract.json and adapt the real test command.
+# Trusted push example; PR use requires a separately protected workflow/policy.
+name: Verified CI
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    name: Test ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+  verify-required-execution:
+    name: MatrixContract
+    needs: [test]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Verify every explicitly required job and step
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          pages="$(mktemp)"
+          trap 'rm -f -- "$pages"' EXIT
+          gh api --hostname github.com --paginate --slurp \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" > "$pages"
+          env -u GH_TOKEN -u GITHUB_TOKEN PYTHONPATH="$GITHUB_WORKSPACE/.ci/tools" python -P -m matrixcontract check \
+            --contract .ci/matrix-contract.json --pages "$pages" \
+            --repo "$GITHUB_REPOSITORY" --run-id "$GITHUB_RUN_ID" \
+            --attempt "$GITHUB_RUN_ATTEMPT" --head-sha "$GITHUB_SHA"

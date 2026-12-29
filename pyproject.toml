@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77,<83"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "matrixcontract"
+version = "0.1.0"
+description = "Verify required GitHub Actions job and step evidence, not just a green aggregate"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Ajay Prakash"}]
+dependencies = []
+keywords = ["github-actions", "ci", "matrix", "validation", "testing"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Operating System :: OS Independent",
+  "Topic :: Software Development :: Testing",
+]
+
+[project.scripts]
+matrixcontract = "matrixcontract.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/Ajayprakashk7/MatrixContract"
+Issues = "https://github.com/Ajayprakashk7/MatrixContract/issues"
+
+[tool.setuptools]
+packages = ["matrixcontract"]
