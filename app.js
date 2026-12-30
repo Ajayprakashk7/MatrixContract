@@ -10,6 +10,17 @@ function selectCase(index){
   get("result").dataset.exit=String(item.exit);
   set("exit","exit "+item.exit);set("verdict",item.verdict);set("subtitle",item.subtitle);
   const list=get("rows");list.replaceChildren(...item.rows.map(row=>{const el=document.createElement("li");el.textContent=row;return el;}));set("command",item.command);
+  const fragment=document.createDocumentFragment();
+  for(const job of item.jobs){
+    const tr=document.createElement("tr");
+    for(const [i,v] of [job.name,job.required?"Yes":"No",job.conclusion,job.step].entries()){
+      const cell=document.createElement(i===0?"th":"td");if(i===0)cell.scope="row";
+      if(i>=2)cell.className=v==="success"?"good":"bad";cell.textContent=v;tr.append(cell);
+    }fragment.append(tr);
+  }
+  get("job-rows").replaceChildren(fragment);
+  set("matrix-explain",item.exit===0?"Both required jobs and their required Run tests steps are recorded as successful.":"The extra green CI OK job does not replace the cancelled required macOS job.");
+  if(window.gsap&&!matchMedia("(prefers-reduced-motion: reduce)").matches){gsap.fromTo("#job-rows tr",{opacity:.45,y:3},{opacity:1,y:0,duration:.25,stagger:.04,clearProps:"transform,opacity",overwrite:true});}
 }
 async function copyText(id){
   const text=get(id).textContent;

@@ -15,26 +15,60 @@
       "label": "False green",
       "exit": 1,
       "verdict": "Contract failed",
-      "subtitle": "2 required jobs · 3 observed",
+      "subtitle": "2 required jobs \u00b7 3 observed",
       "rows": [
         "Test linux  recorded success",
         "Test macos  not successful",
         "CI OK  successful (not required)",
         "Finding  job-not-successful"
       ],
-      "command": "python -m matrixcontract check --contract examples/contract.json --pages examples/pages-false-green.json --repo example/workshop --run-id 123 --attempt 1 --head-sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      "command": "python -m matrixcontract check --contract examples/contract.json --pages examples/pages-false-green.json --repo example/workshop --run-id 123 --attempt 1 --head-sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "jobs": [
+        {
+          "name": "Test linux",
+          "required": true,
+          "conclusion": "success",
+          "step": "success"
+        },
+        {
+          "name": "Test macos",
+          "required": true,
+          "conclusion": "cancelled",
+          "step": "not recorded"
+        },
+        {
+          "name": "CI OK",
+          "required": false,
+          "conclusion": "success",
+          "step": "success"
+        }
+      ]
     },
     {
       "label": "Both legs recorded",
       "exit": 0,
       "verdict": "Contract passed",
-      "subtitle": "2 required jobs · 2 observed",
+      "subtitle": "2 required jobs \u00b7 2 observed",
       "rows": [
         "Test linux  recorded success",
         "Test macos  recorded success",
         "Required evidence  complete"
       ],
-      "command": "python -m matrixcontract check --contract examples/contract.json --pages examples/pages-pass.json --repo example/workshop --run-id 123 --attempt 1 --head-sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      "command": "python -m matrixcontract check --contract examples/contract.json --pages examples/pages-pass.json --repo example/workshop --run-id 123 --attempt 1 --head-sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "jobs": [
+        {
+          "name": "Test linux",
+          "required": true,
+          "conclusion": "success",
+          "step": "success"
+        },
+        {
+          "name": "Test macos",
+          "required": true,
+          "conclusion": "success",
+          "step": "success"
+        }
+      ]
     }
   ]
 }
