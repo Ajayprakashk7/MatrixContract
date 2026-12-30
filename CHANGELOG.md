@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Optional per-job reported runner-label requirements detect successful
+  jobs routed to unexpected runner labels. Legacy schema-1 contracts remain
+  valid; missing or malformed label evidence fails closed. This is not actual
+  OS or runner attestation.
+
 ## 0.1.0
 
 - Use Python 3.10-compatible isolated execution in the CI recipe; refuse cwd/PYTHONPATH shadowing.

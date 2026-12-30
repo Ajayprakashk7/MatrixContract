@@ -65,6 +65,57 @@ class Cases(unittest.TestCase):
     def test_good_matrix(self):
         self.runcheck(code=0)
 
+    def test_required_runner_labels_catch_wrong_matrix_platform(self):
+        self.policy["jobs"][0]["required_runner_labels"] = ["ubuntu-latest"]
+        self.policy["jobs"][1]["required_runner_labels"] = ["macos-latest"]
+        # Both named legs and their required steps succeeded, but both requested Linux.
+        for j in self.pages[0]["jobs"]:
+            j["labels"] = ["ubuntu-latest"]
+        result = self.runcheck(code=1, finding="runner-label-mismatch")
+        self.assertEqual(result["findings"], [{"code": "runner-label-mismatch", "job": B}])
+
+    def test_runner_labels_do_not_resolve_duplicate_job_names(self):
+        self.policy["jobs"][1]["required_runner_labels"] = ["macos-latest"]
+        self.pages = [page([job(1, A), job(2, B, labels=["macos-latest"]),
+                            job(3, B, labels=["ubuntu-latest"])])]
+        self.runcheck(code=1, finding="ambiguous-job")
+
+    def test_runner_label_mismatch_does_not_expose_observed_label(self):
+        self.policy["jobs"][1]["required_runner_labels"] = ["macos-latest"]
+        self.pages[0]["jobs"][1]["labels"] = ["SYNTHETIC_PRIVATE_RUNNER_POOL"]
+        result = self.runcheck(code=1, finding="runner-label-mismatch")
+        self.assertNotIn("SYNTHETIC_PRIVATE_RUNNER_POOL", json.dumps(result))
+
+    def test_required_runner_labels_match_case_insensitively_with_extra_labels(self):
+        self.policy["jobs"][1]["required_runner_labels"] = ["Self-Hosted", "macOS", "ARM64"]
+        self.pages[0]["jobs"][1]["labels"] = ["SELF-HOSTED", "macos", "arm64", "PRIVATE_SYNTHETIC_POOL"]
+        result = self.runcheck(code=0)
+        self.assertNotIn("PRIVATE_SYNTHETIC_POOL", json.dumps(result))
+
+    def test_required_runner_labels_missing_or_empty(self):
+        self.policy["jobs"][1]["required_runner_labels"] = ["macos-latest"]
+        self.runcheck(code=1, finding="runner-labels-not-recorded")
+        self.pages[0]["jobs"][1]["labels"] = []
+        self.runcheck(code=1, finding="runner-labels-not-recorded")
+
+    def test_invalid_required_runner_label_lists(self):
+        for labels in [[], "macos-latest", ["linux", "LINUX"], ["x"*129], ["macos\n"], ["x"]*33, [True], ["K"]]:
+            with self.subTest(labels=labels):
+                self.policy["jobs"][1]["required_runner_labels"] = labels
+                self.runcheck(code=2, finding="invalid-contract-runner-labels")
+
+    def test_malformed_observed_runner_labels_for_required_job(self):
+        self.policy["jobs"][1]["required_runner_labels"] = ["macos-latest"]
+        for labels in ["macos-latest", [None], ["macos-latest", "MACOS-LATEST"], ["x"*129], ["x"]*129, ["SYNTHETIC_PRIVATE\n"]]:
+            with self.subTest(labels=labels):
+                self.pages[0]["jobs"][1]["labels"] = labels
+                result = self.runcheck(code=2, finding="invalid-runner-labels")
+                self.assertNotIn("SYNTHETIC_PRIVATE", json.dumps(result))
+
+    def test_legacy_contract_without_runner_labels_unchanged(self):
+        self.pages[0]["jobs"][1]["labels"] = ["ubuntu-latest"]
+        self.runcheck(code=0)
+
     def test_aggregate_false_success(self):
         self.pages[0]["jobs"][1].update(conclusion="cancelled", steps=[], runner_id=0)
         self.pages[0]["jobs"].append(job(3, "CI OK"))
