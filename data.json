@@ -1,0 +1,40 @@
+{
+  "repo": "MatrixContract",
+  "owner": "Ajayprakashk7",
+  "snapshot": "2026-12-30T07:53:57.040756+00:00",
+  "description": "Offline GitHub Actions job and required-step evidence validator with explicit execution contracts.",
+  "stars": 0,
+  "forks": 0,
+  "branch": "main",
+  "pushed_at": "2026-12-29T19:19:15Z",
+  "release": "v0.1.0",
+  "release_date": "2026-12-29T19:19:15Z",
+  "commit": "c39fc6b7e2eb4758f8a34c3c16b198f7d47416d7",
+  "cases": [
+    {
+      "label": "False green",
+      "exit": 1,
+      "verdict": "Contract failed",
+      "subtitle": "2 required jobs · 3 observed",
+      "rows": [
+        "Test linux  recorded success",
+        "Test macos  not successful",
+        "CI OK  successful (not required)",
+        "Finding  job-not-successful"
+      ],
+      "command": "python -m matrixcontract check --contract examples/contract.json --pages examples/pages-false-green.json --repo example/workshop --run-id 123 --attempt 1 --head-sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "label": "Both legs recorded",
+      "exit": 0,
+      "verdict": "Contract passed",
+      "subtitle": "2 required jobs · 2 observed",
+      "rows": [
+        "Test linux  recorded success",
+        "Test macos  recorded success",
+        "Required evidence  complete"
+      ],
+      "command": "python -m matrixcontract check --contract examples/contract.json --pages examples/pages-pass.json --repo example/workshop --run-id 123 --attempt 1 --head-sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ]
+}
