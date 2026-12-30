@@ -21,6 +21,11 @@ failures. Explicitly protect the gate's own execution and require its unique
 check, alongside existing independent required checks; a skipped gate can
 still be treated as success by GitHub.
 
+Optional runner-label verification checks only the labels reported by GitHub
+against the independently chosen contract. It does not prove a runner's OS,
+CPU, image, trustworthy configuration or fresh execution. Self-hosted labels
+can be manually assigned. The report never includes observed runner labels.
+
 Same-attempt records can include jobs carried forward by GitHub; they do not
 prove all jobs were newly executed. Pagination consistency checks are
 structural and do not prove an atomic fetch.

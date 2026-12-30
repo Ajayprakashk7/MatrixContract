@@ -1,5 +1,6 @@
 """Exercise the copyable gate shell with only synthetic job evidence."""
 import os
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -60,6 +61,35 @@ class RecipeTests(unittest.TestCase):
         result = self.invoke(ROOT / "examples/pages-false-green.json")
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("FAIL", result.stdout)
+
+    def test_gate_runner_label_contract_passes_correct_binding(self):
+        shutil.copyfile(ROOT / "examples/runner-label-contract.json", self.root / ".ci/matrix-contract.json")
+        result = self.invoke(ROOT / "examples/pages-runner-labels-pass.json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("PASS", result.stdout)
+
+    def test_gate_runner_label_contract_rejects_wrong_platform(self):
+        shutil.copyfile(ROOT / "examples/runner-label-contract.json", self.root / ".ci/matrix-contract.json")
+        result = self.invoke(ROOT / "examples/pages-wrong-runner.json")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("runner-label-mismatch", result.stdout)
+
+    def test_shipped_ci_contract_matches_workflow_job_labels(self):
+        # The public workflow uses explicit displayed names and runner labels.
+        shutil.copyfile(ROOT / "examples/ci-contract.json", self.root / ".ci/matrix-contract.json")
+        pages = json.loads((ROOT / "examples/pages-runner-labels-pass.json").read_text())
+        for page in pages:
+            for job in page["jobs"]:
+                job["name"] = "Test " + job["labels"][0]
+        evidence = self.root / "ci-pages.json"
+        evidence.write_text(json.dumps(pages))
+        result = self.invoke(evidence)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        pages[1]["jobs"][0]["labels"] = ["ubuntu-latest"]
+        evidence.write_text(json.dumps(pages))
+        result = self.invoke(evidence)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("runner-label-mismatch", result.stdout)
 
     def test_gate_rejects_api_error_even_with_valid_body(self):
         result = self.invoke(ROOT / "examples/pages-pass.json", gh_exit="9")

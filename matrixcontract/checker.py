@@ -13,6 +13,9 @@ MAX_PAGES = 200
 MAX_JOBS = 20_000
 MAX_CONTRACT_JOBS = 256
 MAX_REQUIRED_STEPS = 32
+MAX_REQUIRED_RUNNER_LABELS = 32
+MAX_OBSERVED_RUNNER_LABELS = 128
+MAX_RUNNER_LABEL_LENGTH = 128
 MAX_JOB_STEPS = 1000
 MAX_NAME = 512
 MAX_ID = 2**63 - 1
@@ -103,6 +106,17 @@ def identity(repo, run_id, attempt, head_sha):
     return dict(repo=repo, run_id=run_id, attempt=attempt, head_sha=head_sha)
 
 
+def runner_labels(value, limit, code):
+    """Bounded, ASCII, case-insensitive labels; never expose observed values."""
+    require(isinstance(value, list) and 0 < len(value) <= limit
+            and all(isinstance(label, str) and label.isascii()
+                    and 0 < len(label) <= MAX_RUNNER_LABEL_LENGTH
+                    and label == label.strip() and name(label) for label in value), code)
+    normalized = tuple(label.lower() for label in value)
+    require(len(set(normalized)) == len(normalized), code)
+    return frozenset(normalized)
+
+
 def contract(data):
     require(isinstance(data, dict) and set(data) == {"schema_version", "jobs"}
             and type(data["schema_version"]) is int and data["schema_version"] == 1
@@ -110,14 +124,18 @@ def contract(data):
             "invalid-contract")
     jobs = {}
     for entry in data["jobs"]:
-        require(isinstance(entry, dict) and set(entry) == {"name", "required_steps"}
+        require(isinstance(entry, dict) and {"name", "required_steps"} <= set(entry)
+                and set(entry) <= {"name", "required_steps", "required_runner_labels"}
                 and name(entry["name"]) and isinstance(entry["required_steps"], list)
                 and 0 < len(entry["required_steps"]) <= MAX_REQUIRED_STEPS
                 and all(name(s) for s in entry["required_steps"]), "invalid-contract")
         require(entry["name"] not in jobs, "duplicate-contract-job")
         require(len(set(entry["required_steps"])) == len(entry["required_steps"]),
                 "duplicate-contract-step")
-        jobs[entry["name"]] = tuple(entry["required_steps"])
+        labels = (runner_labels(entry["required_runner_labels"], MAX_REQUIRED_RUNNER_LABELS,
+                                "invalid-contract-runner-labels")
+                  if "required_runner_labels" in entry else frozenset())
+        jobs[entry["name"]] = (tuple(entry["required_steps"]), labels)
     return jobs
 
 
@@ -194,7 +212,7 @@ def inspect(contract_data, jobs_data, expected):
             finding["step"] = step_name
         findings.append(finding)
 
-    for job_name, step_names in required.items():
+    for job_name, (step_names, expected_labels) in required.items():
         matches = jobs.get(job_name, [])
         if not matches:
             add("missing-job", job_name)
@@ -215,6 +233,16 @@ def inspect(contract_data, jobs_data, expected):
         if not has_execution_time(job):
             add("job-time-not-recorded", job_name)
             continue
+        if expected_labels:
+            observed = job.get("labels")
+            if "labels" not in job or observed is None or observed == []:
+                add("runner-labels-not-recorded", job_name)
+                continue
+            actual_labels = runner_labels(observed, MAX_OBSERVED_RUNNER_LABELS,
+                                          "invalid-runner-labels")
+            if not expected_labels.issubset(actual_labels):
+                add("runner-label-mismatch", job_name)
+                continue
         steps = defaultdict(list)
         for step in job["steps"]:
             steps[step["name"]].append(step)

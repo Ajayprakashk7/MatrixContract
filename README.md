@@ -100,6 +100,37 @@ listed jobs and steps are required: a missing unlisted job or failed unlisted
 step is not itself a MatrixContract violation. This allows optional jobs, but
 list every job and critical step that matters to your release.
 
+For matrix jobs whose runner selection matters, optionally add
+`"required_runner_labels": ["macos-latest"]` to that job in schema version 1.
+All expected labels must appear in that job's recorded REST `labels` list.
+This catches an otherwise-successful job called “Test macos” that actually
+requests an Ubuntu runner label. The old schema without this optional field
+keeps its original behavior. Labels are matched case-insensitively using
+bounded ASCII names; extra valid observed labels are permitted, but missing,
+empty, malformed or duplicate labels cannot satisfy the requirement. See
+[GitHub's runner selection docs](https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job)
+and the [Jobs REST response](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run-attempt).
+
+Try the original synthetic runner-label example:
+
+```sh
+python -m matrixcontract check --contract examples/runner-label-contract.json \
+  --pages examples/pages-runner-labels-pass.json --repo example/workshop --run-id 123 \
+  --attempt 1 --head-sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+python -m matrixcontract check --contract examples/runner-label-contract.json \
+  --pages examples/pages-wrong-runner.json --repo example/workshop --run-id 123 \
+  --attempt 1 --head-sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+```
+
+The first exits 0. The second exits 1 with `runner-label-mismatch`, even though
+both recorded jobs and required steps succeeded. When expected labels are
+configured, missing/null/empty labels produce `runner-labels-not-recorded`
+(exit 1); malformed or duplicate evidence produces `invalid-runner-labels`
+(exit 2). This checks **reported runner selection labels**, not the actual
+machine OS, CPU, image, runtime version, or fresh execution. In particular
+[GitHub does not validate the actual OS/architecture of manually assigned self-hosted labels](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/apply-labels).
+Use separate trusted execution assertions when that distinction matters.
+
 The contract must be independently set by a trusted maintainer, not inferred
 from the observed jobs. Otherwise a missing job would never be detected.
 
@@ -194,7 +225,9 @@ report is deterministic for the same inputs.
 
 Inputs are UTF-8 JSON regular files. Contract limit 256 KiB, pages limit 32 MiB,
 up to 200 pages (100 jobs each), 20,000 jobs, 256 required jobs and 32 required
-steps per job, 1000 recorded steps per job, 512 characters per job/step name.
+steps per job, 1000 recorded steps per job, 512 characters per job/step name. Optional runner-label contracts permit 32
+expected and 128 observed labels, at most 128 ASCII characters each, no
+leading/trailing whitespace, controls or case-insensitive duplicates.
 Malformed, duplicate-key, unsupported or oversized evidence fails closed.
 The checker does not execute scripts, query endpoints, analyze workflow YAML,
 parse dynamic matrices, inspect test assertions, verify a checkout or prove
